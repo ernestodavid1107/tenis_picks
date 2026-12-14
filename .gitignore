@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+# Datos y base local: no se versionan en main (licencias de los datos)
+data/
+!data/.gitkeep
+reports/*.csv
