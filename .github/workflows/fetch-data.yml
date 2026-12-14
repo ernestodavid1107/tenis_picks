@@ -1,0 +1,65 @@
+# Descarga el histórico (tennis-data.co.uk y Jeff Sackmann) y lo guarda en la rama `data`.
+# El código vive en las ramas normales; los datos crudos solo en `data` (repo privado:
+# los datos de Sackmann son CC BY-NC-SA, no redistribuir públicamente).
+name: fetch-data
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1"   # lunes 09:00 UTC
+  push:
+    paths:
+      - ".github/workflows/fetch-data.yml"
+      - "src/tenis_picks/fetch.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-data
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: Descargar
+        run: tenis-picks fetch --source all
+      - name: Resumen
+        run: |
+          echo "### Archivos descargados" >> "$GITHUB_STEP_SUMMARY"
+          for d in data/raw/*/; do echo "- $d: $(ls "$d" | wc -l) archivos" >> "$GITHUB_STEP_SUMMARY"; done
+          ls -la data/raw/*/
+      - name: Guardar en la rama data
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          cp -r data/raw "$tmp/raw"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch origin data --depth 1
+            git checkout -B data FETCH_HEAD
+          else
+            git checkout --orphan data
+            git rm -rf --quiet . || true
+          fi
+          git rm -rf --quiet --ignore-unmatch . || true
+          rm -rf ./* .github .gitignore 2>/dev/null || true
+          cp -r "$tmp/raw" ./raw
+          cat > README.md <<'MD'
+          # Datos crudos de tenis_picks
+          Generados por el workflow `fetch-data`. No editar a mano.
+          - `raw/tennisdata/`: tennis-data.co.uk (resultados + cuotas), convertido a CSV.
+          - `raw/sackmann/`: Jeff Sackmann / Tennis Abstract, licencia CC BY-NC-SA 4.0 (uso no comercial, con atribución).
+          MD
+          git add -A
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -m "data: actualización $(date -u +%Y-%m-%d)"
+          git push origin data

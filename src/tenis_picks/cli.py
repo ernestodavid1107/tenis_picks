@@ -1,0 +1,72 @@
+"""Línea de comandos: tenis-picks {fetch,ingest,elo,backtest,predict}"""
+from __future__ import annotations
+
+import argparse
+import logging
+
+from .config import REPORTS_DIR, TOURS
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="tenis-picks")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    f = sub.add_parser("fetch", help="Descarga datos crudos a data/raw")
+    f.add_argument("--source", choices=["tennisdata", "sackmann", "all"], default="all")
+    f.add_argument("--last-year", type=int)
+
+    sub.add_parser("ingest", help="Carga data/raw a la base SQLite")
+
+    e = sub.add_parser("elo", help="Muestra el top del Elo actual")
+    e.add_argument("--tour", choices=TOURS, default="atp")
+    e.add_argument("--top", type=int, default=20)
+
+    b = sub.add_parser("backtest", help="Backtest walk-forward y reporte en reports/backtest.md")
+    b.add_argument("--tour", choices=[*TOURS, "all"], default="all")
+    b.add_argument("--first-test-year", type=int, default=2015)
+
+    p = sub.add_parser("predict", help="Probabilidad de victoria para un partido")
+    p.add_argument("p1")
+    p.add_argument("p2")
+    p.add_argument("--tour", choices=TOURS, default="atp")
+    p.add_argument("--surface", default="Hard")
+    p.add_argument("--best-of", type=int, default=3)
+
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+
+    if args.cmd == "fetch":
+        from .fetch import fetch_all
+        sources = ("tennisdata", "sackmann") if args.source == "all" else (args.source,)
+        print(fetch_all(sources, args.last_year))
+    elif args.cmd == "ingest":
+        from .db import connect
+        from .ingest import sackmann, tennisdata
+        with connect() as con:
+            print(f"tennis-data: {tennisdata.ingest(con):,} partidos")
+            print(f"sackmann:    {sackmann.ingest(con):,} partidos")
+    elif args.cmd == "elo":
+        from .db import connect
+        from .elo import ratings_table, run_elo
+        from .report import load_matches
+        with connect() as con:
+            _, state = run_elo(load_matches(con, args.tour))
+        print(ratings_table(state).head(args.top).to_string(float_format="%.0f"))
+    elif args.cmd == "backtest":
+        from .db import connect
+        from .report import build_report
+        tours = TOURS if args.tour == "all" else (args.tour,)
+        with connect() as con:
+            out = build_report(con, tours, args.first_test_year, REPORTS_DIR)
+        print(f"Reporte: {out}")
+    elif args.cmd == "predict":
+        from .db import connect
+        from .predictor import Predictor
+        with connect() as con:
+            res = Predictor.build(con, args.tour).predict(args.p1, args.p2, args.surface, args.best_of)
+        print(f"{res['player1']} gana con {res['p1_win']:.1%} (Elo puro {res['p1_win_elo']:.1%}) "
+              f"vs {res['player2']} en {res['surface']}")
+
+
+if __name__ == "__main__":
+    main()
