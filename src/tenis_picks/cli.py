@@ -32,6 +32,8 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--source", choices=["tennisdata", "sackmann"], default="tennisdata",
                    help="sackmann: solo precisión/calibración (no trae cuotas)")
 
+    sub.add_parser("fase2", help="Modelo + mercado, saque/resto y contexto -> reports/fase2.md")
+
     p = sub.add_parser("predict", help="Probabilidad de victoria para un partido")
     p.add_argument("p1")
     p.add_argument("p2")
@@ -77,6 +79,11 @@ def main(argv: list[str] | None = None) -> None:
         with connect() as con:
             out = build_report(con, tours, args.first_test_year, REPORTS_DIR, args.source)
         print(f"Reporte: {out}")
+    elif args.cmd == "fase2":
+        from .db import connect
+        from .fase2 import build_report as fase2_report
+        with connect() as con:
+            print(f"Reporte: {fase2_report(con)}")
     elif args.cmd == "predict":
         from .db import connect
         from .predictor import Predictor

@@ -3,6 +3,8 @@
 Sistema de estadísticas y probabilidades de tenis (ATP y WTA) para encontrar apuestas con valor.
 **Fase 1**: histórico → base SQLite → Elo general y por superficie → probabilidad de victoria
 pre-partido → backtest de calibración y de apuestas simuladas (EV+ con Kelly fraccional).
+**Fase 2**: modelo combinado con el mercado, saque/resto de Sackmann con modelo punto a punto y
+contexto (fatiga, viajes, regreso, H2H), cada paso con el mismo backtest ([resultados](#fase-2-se-le-puede-ganar-al-mercado)).
 
 > Herramienta de análisis personal. Ningún modelo garantiza ganancias: apuesta solo lo que
 > puedas perder.
@@ -28,6 +30,9 @@ tenis-picks elo --tour atp --source sackmann           # desde Sackmann
 # 4. Backtest -> reports/backtest.md (o reports/backtest_sackmann.md)
 tenis-picks backtest --first-test-year 2015
 tenis-picks backtest --source sackmann                 # solo precisión y calibración (sin cuotas)
+
+# 4b. Fase 2 -> reports/fase2.md (necesita tennis-data y Sackmann en la base; ~1 min)
+tenis-picks fase2
 
 # 5. Predicción y API
 tenis-picks predict "Sinner J." "Alcaraz C." --surface Clay --best-of 5
@@ -119,6 +124,89 @@ base sólida y bien calibrada para las fases siguientes, **no** para apostar tod
 real hacen falta información que el mercado pondere mal (estadísticas de saque/resto, fatiga, lesiones,
 cuotas de apertura en lugar de cierre) y buscar siempre la mejor cuota entre casas.
 
+## Fase 2: ¿se le puede ganar al mercado?
+
+Mismo backtest walk-forward para cada paso, **prueba 2016–2025** (2026 queda fuera: Pinnacle
+desaparece de tennis-data en enero y el espejo de Sackmann termina en mayo). Detalle completo en
+[`reports/fase2.md`](reports/fase2.md).
+
+### Qué se construyó
+
+- **Unión tennis-data ↔ Sackmann** (`link.py`): por apellido, inicial y fecha (el partido de
+  tennis-data cae entre el inicio del torneo de Sackmann y 20 días después). Se unen el **99.7%** de
+  los partidos ATP y el **96–99%** de los WTA de 2010–2025. De paso unifica variantes de nombre
+  ("Lu J.J" / "Lu Jing-Jing").
+- **Paso 1, modelo + mercado** (`market.py`): regresión logística con `logit(p_mercado)` (cuota
+  promedio sin margen) y `logit(p_modelo Fase 1)` como features; se apuesta solo si la
+  probabilidad combinada da EV positivo.
+- **Paso 2, saque/resto** (`serve.py`): ratings de saque y resto tipo Elo sobre % de puntos ganados
+  (P(i gana punto al saque vs j) = base + saque_i − resto_j), actualizados torneo a torneo desde 2000.
+  Con eso, **modelo punto a punto** (Markov: punto → juego → tie-break → set → partido) que da la
+  probabilidad de ganar y la distribución completa de juegos (base para handicap y totales).
+- **Paso 3, contexto** (`features.py`, `locations.py`): días de descanso, ausencia > 45 días
+  (regreso de lesión), retiro en su partido anterior, partidos en 14 días y sets en 3 días (fatiga),
+  cambio de huso horario desde el torneo anterior (viaje), jugar en su país y H2H.
+
+### Resultados
+
+**A. El modelo por sí solo sí mejora** (sin usar cuotas):
+
+| Tour | Fase 1 | + saque/resto | + contexto | Mercado |
+|---|---|---|---|---|
+| ATP accuracy / log loss | 65.1% / 0.614 | 65.8% / 0.610 | 66.1% / 0.608 | **68.3% / 0.587** |
+| WTA accuracy / log loss | 64.7% / 0.623 | 65.1% / 0.619 | 65.5% / 0.617 | **67.4% / 0.596** |
+
+El contexto tiene efectos con sentido y consistentes en ATP y WTA: volver de una ausencia larga,
+haberse retirado en el partido anterior y un viaje con cambio de huso horario restan; el H2H suma.
+Pero la distancia con el mercado sigue siendo grande.
+
+**B. Combinado con el mercado, casi no aporta.** La mejora de log loss sobre el mercado es
+≤ 0.0003 en los tres pasos y solo el paso 1 en ATP tiene un intervalo de confianza que excluye 0.
+El coeficiente del mercado sale ~1.1–1.2 (los favoritos ganan algo más de lo que dice la cuota
+sin margen: sesgo favorito–no favorito) y el del Elo sale **negativo**: el mercado ya incorpora
+todo lo que sabe el Elo. El saque/resto y el contexto tampoco añaden información que la cuota de
+cierre no tenga.
+
+**C. Apuestas** (ROI con apuesta fija, EV ≥ 2%, paso 3; IC 95% en el reporte):
+
+| Cuota usada | ATP | WTA |
+|---|---|---|
+| promedio (≈ Caliente) | −11.1% (214 apuestas) | −4.2% (416) |
+| Pinnacle (≈ Matchbook) | −2.4% (3,378) | +1.9% (3,969), IC incluye 0 |
+| mejor de Pinnacle y Bet365 | −1.3% | +1.1%, IC incluye 0 |
+| máxima del mercado | +3.7%, IC +1% a +6% | +2.7%, IC incluye 0 |
+
+Con la cuota máxima sale positivo **incluso con el mercado solo, sin modelo** (+4.5% ATP): esa
+ganancia viene de conseguir el mejor precio entre decenas de casas (incluidas cuotas desfasadas),
+no del modelo, y no es algo que puedas replicar con 5 cuentas.
+
+**D. Sin modelo, "precio justo de Pinnacle y apostar donde pagan más"**: en ATP, apostando en Bet365
+cuando paga ≥ 2% sobre el precio justo de Pinnacle: +11.1% (1,121 apuestas en 10 años, IC +1.5% a
++21%, 8 de 10 años positivos). En WTA no funciona (−1.9%). Es el único resultado positivo con
+cuotas realistas, pero es débil: probé muchas combinaciones y una puede salir positiva por azar, las
+dos cuotas son de cierre tomadas quizá a horas distintas, y las casas blandas limitan a quien gana.
+
+**E. Juegos totales**: el modelo punto a punto ordena bien (cuando da más probabilidad de over 22.5,
+hay más overs) pero sobreestima ~1 juego y es demasiado confiado. No hay cuotas históricas de
+handicap/totales para medir ROI.
+
+### Conclusión honesta de la Fase 2
+
+**No encontré ventaja real contra el mercado con estos datos.** Las tres mejoras hacen al modelo
+mejor por sí solo, pero la cuota de cierre ya contiene esa información, y con el margen de una casa
+como Caliente (la cuota promedio del mercado lleva ~5.5%) apostar pierde. Lo único que se acerca a ganar es **el precio**:
+apostar solo cuando una casa paga más que el precio justo de una casa sharp (Pinnacle o un exchange
+como Matchbook), y aun eso tiene evidencia débil.
+
+Lo que tendría más probabilidades de servir a partir de aquí:
+1. **Cuotas en vivo de Caliente y de un sharp** (Pinnacle o Matchbook/Betfair) para detectar cuando
+   Caliente paga de más, y registrar el *closing line value* (si tu cuota supera a la de cierre) para
+   validar con apuestas reales, en pocas semanas, si hay ventaja.
+2. **Cuotas de apertura** en lugar de cierre: la información (saque, fatiga, lesiones) puede tener
+   valor antes de que el mercado la absorba; con cuotas de cierre no se puede medir.
+3. **Mercados menos eficientes** (handicap/totales de juegos, challengers, ITF), donde el modelo
+   punto a punto podría aportar, pero hace falta un histórico de esas cuotas para probarlo.
+
 ## Estructura
 
 ```
@@ -131,6 +219,12 @@ src/tenis_picks/
   model.py         features y regresión logística
   backtest.py      walk-forward, métricas, calibración y simulación de apuestas
   report.py        reporte Markdown
+  link.py          unión tennis-data <-> Sackmann (nombres y partidos)
+  serve.py         ratings de saque/resto y modelo punto a punto (juego, set, partido, juegos totales)
+  locations.py     ciudad de torneo -> país y longitud (viajes, jugar en casa)
+  features.py      features de Fase 2 (saque/resto y contexto) sin fuga de datos
+  market.py        modelo combinado con el mercado, backtest con intervalos de confianza
+  fase2.py         reporte reports/fase2.md
   predictor.py     predicción de partidos futuros + Kelly
   api.py           FastAPI
   cli.py           comando tenis-picks
@@ -139,8 +233,7 @@ tests/             pruebas con datos sintéticos
 
 ## Siguientes fases
 
-- Combinar modelo y mercado (usar la probabilidad del mercado como feature y apostar solo donde el modelo aporta).
-- Unir cuotas de tennis-data con el histórico de Sackmann (más historia y estadísticas de saque).
-- Modelo de puntos de saque/resto (probabilidad de juego, set y partido; mercados de handicap y totales).
-- Cuotas actuales de Caliente y otras casas para detectar valor antes del partido.
+- Cuotas actuales de Caliente y de un sharp (Pinnacle o Matchbook) para detectar cuando Caliente paga
+  más que el precio justo, y seguimiento del closing line value.
+- Calibrar el modelo punto a punto de juegos totales y handicap, y conseguir cuotas históricas de esos mercados.
 - En vivo.
