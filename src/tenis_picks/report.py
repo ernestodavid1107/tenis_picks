@@ -19,6 +19,8 @@ def md_table(df: pd.DataFrame, index: bool = False) -> str:
         df = df.reset_index().rename(columns={"index": ""})
 
     def fmt(col, x):
+        if col in ("n", "bets") and isinstance(x, (int, float)) and not pd.isna(x):
+            return f"{int(x):,}"
         if isinstance(x, float):
             if pd.isna(x):
                 return "-"
@@ -31,7 +33,10 @@ def md_table(df: pd.DataFrame, index: bool = False) -> str:
     return "\n".join([head, sep, *rows])
 
 
-def load_matches(con: sqlite3.Connection, tour: str) -> pd.DataFrame:
+def load_matches(con: sqlite3.Connection, tour: str, source: str = "tennisdata") -> pd.DataFrame:
+    if source == "sackmann":
+        from .ingest.sackmann import to_matches
+        return to_matches(con, tour)
     return pd.read_sql("SELECT * FROM matches WHERE tour = ? ORDER BY seq", con, params=(tour,))
 
 
@@ -40,8 +45,9 @@ SWEEP_COLS = ["book", "min_edge", "bets", "hit_rate", "avg_odds", "flat_roi", "k
               "final_bankroll", "max_drawdown"]
 
 
-def tour_report(con: sqlite3.Connection, tour: str, first_test_year: int, out_dir: Path) -> tuple[str, dict]:
-    matches = load_matches(con, tour)
+def tour_report(con: sqlite3.Connection, tour: str, first_test_year: int, out_dir: Path,
+                source: str = "tennisdata") -> tuple[str, dict]:
+    matches = load_matches(con, tour, source)
     pred, model = walk_forward(matches, first_test_year)
     years = f"{pred['year'].min()}–{pred['year'].max()}"
     lines = [f"## {tour.upper()} (prueba {years}, {len(pred):,} partidos)", ""]
@@ -54,6 +60,10 @@ def tour_report(con: sqlite3.Connection, tour: str, first_test_year: int, out_di
     lines += [f"### Calibración del modelo (error medio de calibración: {expected_calibration_error(cal):.2%})", "",
               md_table(cal), ""]
 
+    if pred["odds_avg1"].notna().sum() == 0:
+        lines += ["_Sin cuotas en esta fuente: no se simulan apuestas._", ""]
+        return "\n".join(lines), {}
+
     sweep = pd.DataFrame([simulate_bets(pred, cfg)[1] for cfg in SWEEP])[SWEEP_COLS]
     lines += ["### Apuestas simuladas (Kelly 1/4, tope 5% por apuesta, cuotas 1.01–10, ambos jugadores con ≥20 partidos)", "",
               "`flat_roi` = ganancia por unidad apostando siempre lo mismo. `final_bankroll` = bankroll final partiendo de 1.0.", "",
@@ -64,17 +74,18 @@ def tour_report(con: sqlite3.Connection, tour: str, first_test_year: int, out_di
     lines += ["Coeficientes del modelo (último año entrenado): `" + str(model.coefficients) + "`", ""]
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    bets.to_csv(out_dir / f"bets_{tour}.csv", index=False)
+    bets.to_csv(out_dir / f"bets_{source}_{tour}.csv", index=False)
     return "\n".join(lines), summary
 
 
 def build_report(con: sqlite3.Connection, tours: tuple[str, ...], first_test_year: int,
-                 out_dir: Path = REPORTS_DIR) -> Path:
-    parts = ["# Resultados del backtest", "",
+                 out_dir: Path = REPORTS_DIR, source: str = "tennisdata") -> Path:
+    parts = [f"# Resultados del backtest (fuente: {source})", "",
              "Generado con `tenis-picks backtest`. Ver README para la metodología.", ""]
     for tour in tours:
-        text, _ = tour_report(con, tour, first_test_year, out_dir)
+        text, _ = tour_report(con, tour, first_test_year, out_dir, source)
         parts.append(text)
-    out = out_dir / "backtest.md"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / ("backtest.md" if source == "tennisdata" else f"backtest_{source}.md")
     out.write_text("\n".join(parts), encoding="utf-8")
     return out
