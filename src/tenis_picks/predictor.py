@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from .backtest import BURN_IN_YEARS
-from .elo import EloState, run_elo
+from .elo import VOID_PATTERN, EloState, run_elo
 from .model import WinModel, add_features, to_player_view
 from .report import load_matches
 
@@ -30,7 +30,7 @@ class Predictor:
         matches = load_matches(con, tour)
         rated, state = run_elo(matches)
         v = to_player_view(rated)
-        v = v[(v["year"] >= v["year"].min() + BURN_IN_YEARS) & ~v["comment"].str.contains("Walkover", na=False)]
+        v = v[(v["year"] >= v["year"].min() + BURN_IN_YEARS) & ~v["comment"].str.contains(VOID_PATTERN, case=False, na=False)]
         model = WinModel().fit(v)
         ranks = pd.concat([
             matches[["seq", "winner", "w_rank"]].set_axis(["seq", "player", "rank"], axis=1),

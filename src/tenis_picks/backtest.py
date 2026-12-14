@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 
-from .elo import run_elo
+from .elo import VOID_PATTERN, run_elo
 from .model import WinModel, to_player_view
 
 BURN_IN_YEARS = 3
@@ -41,7 +41,7 @@ def walk_forward(matches: pd.DataFrame, first_test_year: int) -> tuple[pd.DataFr
     """Devuelve vista jugador1/jugador2 de los años de prueba con columna p_model."""
     rated, _ = run_elo(matches)
     v = to_player_view(rated)
-    v = v[~v["comment"].str.contains("Walkover", case=False, na=False)]
+    v = v[~v["comment"].str.contains(VOID_PATTERN, case=False, na=False)]
     start = int(v["year"].min()) + BURN_IN_YEARS
     preds, model = [], None
     for year in sorted(y for y in v["year"].unique() if y >= first_test_year):

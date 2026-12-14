@@ -78,26 +78,46 @@ tennis-data a mediados de enero de 2026.
 
 ## Resultados
 
-### Precisión y calibración (Sackmann, prueba 2015–2026)
+Prueba walk-forward 2015–2026: cada año se predice solo con información anterior.
 
-Reporte completo: [`reports/backtest_sackmann.md`](reports/backtest_sackmann.md).
+### 1. Precisión y calibración
 
-| Tour | Partidos | Modelo: accuracy | Modelo: log loss | Elo puro: accuracy | Elo puro: log loss | Error de calibración |
+| Fuente | Tour | Partidos | Modelo: accuracy / log loss | Elo puro: accuracy / log loss | Pinnacle sin margen: accuracy / log loss | Error de calibración |
 |---|---|---|---|---|---|---|
-| ATP | 31,864 | 66.2% | 0.607 | 65.6% | 0.620 | 2.0% |
-| WTA | 29,784 | 65.5% | 0.619 | 64.8% | 0.627 | 1.6% |
+| tennis-data (2010+) | ATP | 29,978 | 65.5% / 0.611 | 65.1% / 0.622 | **68.5% / 0.583** | 1.7% |
+| tennis-data (2010+) | WTA | 28,161 | 64.8% / 0.622 | 64.5% / 0.629 | **67.4% / 0.595** | 0.8% |
+| Sackmann (2000+) | ATP | 31,864 | 66.2% / 0.607 | 65.6% / 0.620 | – | 2.0% |
+| Sackmann (2000+) | WTA | 29,784 | 65.5% / 0.619 | 64.8% / 0.627 | – | 1.6% |
 
-Lectura: el modelo acierta al ganador ~2 de cada 3 partidos y sus probabilidades están bien
-calibradas (cuando dice 70%, pasa ~70% de las veces). Tiene un ligero exceso de confianza en los
-favoritos (dice 84%, pasa 81–82%); conviene tenerlo en cuenta antes de apostar a cuotas muy bajas.
-Como referencia, los modelos Elo publicados suelen quedar en 64–67% de accuracy, y el mercado de
-cierre (Pinnacle) suele estar algo mejor que eso.
+(La comparación con Pinnacle usa solo los partidos que tienen su cuota, ~91%.)
 
-### Apuestas contra cuotas históricas
+- El modelo acierta ~2 de cada 3 partidos y está **bien calibrado**: cuando dice 70%, ocurre ~70%.
+- La regresión logística mejora algo al Elo puro (log loss ~0.01 menor).
+- **El mercado de cierre es claramente mejor** (3 puntos más de accuracy, log loss 0.03 menor).
 
-_Pendiente_: necesita los Excel de tennis-data.co.uk. Con ellos, `tenis-picks backtest` genera
-`reports/backtest.md` con log loss frente al mercado, la tabla de umbrales de EV por tipo de cuota,
-ROI plano, ROI Kelly, bankroll final y máxima caída, año por año.
+### 2. Apuestas simuladas contra cuotas históricas
+
+Kelly 1/4, tope 5% por apuesta. Detalle completo (por umbral, tipo de cuota y año) en
+[`reports/backtest.md`](reports/backtest.md).
+
+| Tour | Cuota usada | EV mínimo | Apuestas | Acierto | ROI apuesta fija | Bankroll final |
+|---|---|---|---|---|---|---|
+| ATP | promedio (≈ Caliente) | 5% | 12,918 | 35.5% | **−12.4%** | quiebra |
+| ATP | Pinnacle | 5% | 14,321 | 36.8% | −7.0% | quiebra |
+| ATP | máxima del mercado | 5% | 17,507 | 38.3% | −3.2% | quiebra |
+| WTA | promedio (≈ Caliente) | 5% | 12,151 | 35.1% | **−12.4%** | quiebra |
+| WTA | Pinnacle | 5% | 13,444 | 37.4% | −4.8% | quiebra |
+| WTA | máxima del mercado | 5% | 16,639 | 38.2% | −2.6% | quiebra |
+
+Limitando a cuotas ≤ 1.6, ≤ 2.0 o ≤ 2.5 el resultado sigue negativo (−8% a −9% con cuota promedio,
+−1% a −4% con la máxima).
+
+**Conclusión honesta de la Fase 1**: un modelo basado solo en Elo y ranking **no le gana al mercado**.
+Casi todo el "valor" que encuentra son errores del propio modelo (sobre todo apuestas a no favoritos,
+cuota media ~3), y apostar con cuota promedio de una casa típica pierde ~12% de lo apostado. Sirve como
+base sólida y bien calibrada para las fases siguientes, **no** para apostar todavía. Para tener ventaja
+real hacen falta información que el mercado pondere mal (estadísticas de saque/resto, fatiga, lesiones,
+cuotas de apertura en lugar de cierre) y buscar siempre la mejor cuota entre casas.
 
 ## Estructura
 
@@ -119,6 +139,7 @@ tests/             pruebas con datos sintéticos
 
 ## Siguientes fases
 
+- Combinar modelo y mercado (usar la probabilidad del mercado como feature y apostar solo donde el modelo aporta).
 - Unir cuotas de tennis-data con el histórico de Sackmann (más historia y estadísticas de saque).
 - Modelo de puntos de saque/resto (probabilidad de juego, set y partido; mercados de handicap y totales).
 - Cuotas actuales de Caliente y otras casas para detectar valor antes del partido.

@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 
 INITIAL = 1500.0
+# Partidos no jugados (walkover, cancelado, etc.; tennis-data trae algunas erratas como "Walkoer")
+VOID_PATTERN = r"walk|cancel|sched|award"
 SURFACE_MAP = {"Carpet": "Hard"}  # carpet desapareció en 2009; se parece a pista dura indoor
 
 
@@ -72,7 +74,7 @@ def run_elo(matches: pd.DataFrame) -> tuple[pd.DataFrame, EloState]:
     df = matches.sort_values("seq").reset_index(drop=True)
     state = EloState()
     out = np.empty((len(df), 8))
-    walkover = df["comment"].fillna("").str.contains("Walkover", case=False).to_numpy()
+    walkover = df["comment"].fillna("").str.contains(VOID_PATTERN, case=False).to_numpy()
     for i, (w, l, surf, date) in enumerate(df[["winner", "loser", "surface", "date"]].itertuples(index=False)):
         sw, sl = state.snapshot(w, surf), state.snapshot(l, surf)
         out[i] = (sw["elo"], sl["elo"], sw["selo"], sl["selo"], sw["n"], sl["n"], sw["ns"], sl["ns"])

@@ -89,4 +89,4 @@ class WinModel:
 
     @property
     def coefficients(self) -> dict[str, float]:
-        return dict(zip(FEATURES, self.clf.coef_[0].round(4)))
+        return {f: round(float(c), 3) for f, c in zip(FEATURES, self.clf.coef_[0])}
