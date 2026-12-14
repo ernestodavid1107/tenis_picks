@@ -4,7 +4,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-ROOT = Path(os.environ.get("TENIS_PICKS_ROOT", Path(__file__).resolve().parents[2]))
+# Por defecto, el directorio desde donde se corre el comando (la raíz del repo)
+ROOT = Path(os.environ.get("TENIS_PICKS_ROOT", Path.cwd()))
 DATA_DIR = Path(os.environ.get("TENIS_PICKS_DATA", ROOT / "data"))
 RAW_DIR = DATA_DIR / "raw"
 DB_PATH = Path(os.environ.get("TENIS_PICKS_DB", DATA_DIR / "tenis.db"))
