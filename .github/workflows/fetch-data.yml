@@ -34,8 +34,9 @@ jobs:
       - name: Resumen
         run: |
           echo "### Archivos descargados" >> "$GITHUB_STEP_SUMMARY"
-          for d in data/raw/*/; do echo "- $d: $(ls "$d" | wc -l) archivos" >> "$GITHUB_STEP_SUMMARY"; done
-          ls -la data/raw/*/
+          mkdir -p data/raw
+          for d in data/raw/*/; do [ -d "$d" ] && echo "- $d: $(ls "$d" | wc -l) archivos" >> "$GITHUB_STEP_SUMMARY"; done
+          ls -laR data/raw | head -200
       - name: Guardar en la rama data
         run: |
           set -e

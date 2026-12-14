@@ -21,15 +21,16 @@ COLUMN_MAP = {
     "Winner": "winner", "Loser": "loser", "WRank": "w_rank", "LRank": "l_rank",
     "WPts": "w_pts", "LPts": "l_pts", "Wsets": "w_sets", "Lsets": "l_sets", "Comment": "comment",
     "PSW": "odds_ps_w", "PSL": "odds_ps_l", "B365W": "odds_b365_w", "B365L": "odds_b365_l",
+    "BFEW": "odds_bfe_w", "BFEL": "odds_bfe_l",
     "MaxW": "odds_max_w", "MaxL": "odds_max_l", "AvgW": "odds_avg_w", "AvgL": "odds_avg_l",
 }
 NUMERIC = ["best_of", "w_rank", "l_rank", "w_pts", "l_pts", "w_sets", "l_sets",
            "odds_ps_w", "odds_ps_l", "odds_b365_w", "odds_b365_l",
-           "odds_max_w", "odds_max_l", "odds_avg_w", "odds_avg_l"]
+           "odds_max_w", "odds_max_l", "odds_avg_w", "odds_avg_l", "odds_bfe_w", "odds_bfe_l"]
 OUT_COLS = ["tour", "date", "year", "tournament", "location", "series", "court", "surface", "round",
             "best_of", "winner", "loser", "w_rank", "l_rank", "w_pts", "l_pts", "w_sets", "l_sets",
             "comment", "odds_ps_w", "odds_ps_l", "odds_b365_w", "odds_b365_l",
-            "odds_max_w", "odds_max_l", "odds_avg_w", "odds_avg_l"]
+            "odds_max_w", "odds_max_l", "odds_avg_w", "odds_avg_l", "odds_bfe_w", "odds_bfe_l"]
 
 
 def normalize_name(name: object) -> str:

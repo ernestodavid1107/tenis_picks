@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from pathlib import Path
 
 from .config import REPORTS_DIR, TOURS
 
@@ -14,6 +15,9 @@ def main(argv: list[str] | None = None) -> None:
     f = sub.add_parser("fetch", help="Descarga datos crudos a data/raw")
     f.add_argument("--source", choices=["tennisdata", "sackmann", "all"], default="all")
     f.add_argument("--last-year", type=int)
+
+    imp = sub.add_parser("import-tennisdata", help="Convierte Excel de tennis-data descargados a mano")
+    imp.add_argument("files", nargs="+", type=Path)
 
     sub.add_parser("ingest", help="Carga data/raw a la base SQLite")
 
@@ -39,6 +43,10 @@ def main(argv: list[str] | None = None) -> None:
         from .fetch import fetch_all
         sources = ("tennisdata", "sackmann") if args.source == "all" else (args.source,)
         print(fetch_all(sources, args.last_year))
+    elif args.cmd == "import-tennisdata":
+        from .fetch import import_tennisdata_files
+        files = [f for p in args.files for f in (sorted(p.glob("*.xls*")) if p.is_dir() else [p])]
+        print(f"{len(import_tennisdata_files(files))} archivos importados")
     elif args.cmd == "ingest":
         from .db import connect
         from .ingest import sackmann, tennisdata

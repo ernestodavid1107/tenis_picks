@@ -84,3 +84,13 @@ def test_api(data_env, tmp_path, monkeypatch):
     r = c.get("/predict", params={"p1": "Player00 A.", "p2": "Player01 B.", "odds1": 2.0, "odds2": 1.9})
     assert r.status_code == 200 and "player1_value" in r.json()
     assert c.get("/predict", params={"p1": "Nadie X.", "p2": "Player01 B."}).status_code == 404
+
+
+def test_import_tennisdata_detects_tour(tmp_path):
+    from tenis_picks.fetch import import_tennisdata_files
+    from conftest import make_synthetic
+    df = make_synthetic("wta", range(2020, 2021), per_year=10)[2020].rename(columns={"Series": "Tier"})
+    src = tmp_path / "2020 (1).xlsx"
+    df.to_excel(src, index=False)
+    out = import_tennisdata_files([src], tmp_path / "out")
+    assert [p.name for p in out] == ["wta_2020.csv"]

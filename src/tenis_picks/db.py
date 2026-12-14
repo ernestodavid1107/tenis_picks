@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS matches (
     odds_ps_w    REAL, odds_ps_l    REAL,   -- Pinnacle (cierre)
     odds_b365_w  REAL, odds_b365_l  REAL,   -- Bet365
     odds_max_w   REAL, odds_max_l   REAL,   -- mejor cuota del mercado
-    odds_avg_w   REAL, odds_avg_l   REAL    -- cuota promedio del mercado
+    odds_avg_w   REAL, odds_avg_l   REAL,   -- cuota promedio del mercado
+    odds_bfe_w   REAL, odds_bfe_l   REAL    -- Betfair Exchange (cierre)
 );
 CREATE INDEX IF NOT EXISTS ix_matches_tour_seq ON matches(tour, seq);
 CREATE INDEX IF NOT EXISTS ix_matches_players ON matches(winner, loser);

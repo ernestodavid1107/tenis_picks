@@ -40,6 +40,7 @@ def to_player_view(df: pd.DataFrame) -> pd.DataFrame:
         "n": ("w_n", "l_n"), "ns": ("w_ns", "l_ns"), "rank": ("w_rank", "l_rank"),
         "odds_ps": ("odds_ps_w", "odds_ps_l"), "odds_b365": ("odds_b365_w", "odds_b365_l"),
         "odds_max": ("odds_max_w", "odds_max_l"), "odds_avg": ("odds_avg_w", "odds_avg_l"),
+        "odds_bfe": ("odds_bfe_w", "odds_bfe_l"),
     }
     for name, (wc, lc) in pairs.items():
         if wc not in df:
